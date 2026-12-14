@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import NavBar from "@/components/NavBar";
@@ -31,12 +32,12 @@ export default function RootLayout({
     >
       <body className="min-h-full flex flex-col bg-zinc-950 text-zinc-100">
         <header className="sticky top-0 z-50 bg-zinc-900/80 backdrop-blur border-b border-zinc-800">
-          <div className="flex items-center justify-between px-4 py-2 max-w-2xl mx-auto">
-            <h1 className="text-lg font-bold tracking-tight">AI Crypto Trader (academic challenge: prove the research wrong)</h1>
+          <div className="flex items-center justify-between gap-3 px-4 py-3 max-w-6xl mx-auto">
+            <Link href="/" className="min-w-0 font-semibold tracking-tight"><span className="block text-base sm:text-xl">Crypto Trader</span><span className="block text-[10px] font-normal tracking-widest text-zinc-400 sm:text-xs">運用状況・取引記録</span></Link>
             <KillSwitch />
           </div>
         </header>
-        <main className="flex-1 px-4 py-4 max-w-2xl mx-auto w-full">
+        <main className="flex-1 px-4 py-6 max-w-6xl mx-auto w-full">
           {children}
         </main>
         <NavBar />
