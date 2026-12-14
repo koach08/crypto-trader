@@ -280,6 +280,8 @@ export default function Dashboard() {
   const [timing, setTiming] = useState<TimingAnalysis | null>(null);
   const [adaptiveStrategy, setAdaptiveStrategy] = useState<AdaptiveStrategyResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [statusFetchedAt, setStatusFetchedAt] = useState<string | null>(null);
   const [activePair, setActivePair] = useState("ETH/JPY");
 
   const fetchData = useCallback(async () => {
@@ -292,7 +294,15 @@ export default function Dashboard() {
         ),
       ]);
 
-      if (statusRes.ok) setData(await statusRes.json());
+      if (statusRes.ok) {
+        const next = await statusRes.json();
+        if (!next?.status || typeof next.status.running !== "boolean") throw new Error("稼働状態の応答が不正です。");
+        setData(next);
+        setStatusError(null);
+        setStatusFetchedAt(new Date().toISOString());
+      } else {
+        setStatusError(`状態取得に失敗しました（HTTP ${statusRes.status}）。稼働状態は未確認です。`);
+      }
       if (tradesRes.ok) {
         // /api/trades は { trades: [...] } を返す。以前は配列前提で読んでいたため
         // 毎回 141KB を取得しては捨てていた (画面の約定履歴が常に空だった)。
@@ -311,6 +321,7 @@ export default function Dashboard() {
       }
       setTickers(newTickers);
     } catch (e) {
+      setStatusError("状態の更新に失敗しました。表示値は最新とは限りません。");
       console.error(e);
     } finally {
       setLoading(false);
@@ -429,6 +440,7 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    const initialRead = setTimeout(() => {
     fetchData();
     fetchSlowData();
     fetchLifetime();
@@ -438,6 +450,7 @@ export default function Dashboard() {
     fetchLearning();
     fetchTiming();
     fetchAdaptiveStrategy();
+    }, 0);
     const fast = setInterval(fetchData, 30000); // status が数秒かかるので 15s だと詰まる
     const slow = setInterval(fetchSlowData, 300000); // 5分ごと
     const navInt = setInterval(fetchNav, 60_000); // 1分ごと
@@ -447,7 +460,7 @@ export default function Dashboard() {
     const strategyInt = setInterval(fetchAdaptiveStrategy, 5 * 60_000); // 5分ごと
     const lifeInt = setInterval(() => fetchLifetime(), 30 * 60 * 1000); // 30分ごと
     const benchInt = setInterval(fetchBenchmark, 5 * 60_000); // 5分ごと
-    return () => { clearInterval(fast); clearInterval(slow); clearInterval(navInt); clearInterval(diagInt); clearInterval(learnInt); clearInterval(timingInt); clearInterval(strategyInt); clearInterval(lifeInt); clearInterval(benchInt); };
+    return () => { clearTimeout(initialRead); clearInterval(fast); clearInterval(slow); clearInterval(navInt); clearInterval(diagInt); clearInterval(learnInt); clearInterval(timingInt); clearInterval(strategyInt); clearInterval(lifeInt); clearInterval(benchInt); };
   }, [fetchData, fetchSlowData, fetchLifetime, fetchNav, fetchBenchmark, fetchDiagnostics, fetchLearning, fetchTiming, fetchAdaptiveStrategy]);
 
   // 価格チャート用データ。選ばれたペアの履歴が無ければその場で取る。
@@ -475,6 +488,14 @@ export default function Dashboard() {
 
   if (loading) {
     return <div className="text-center py-20 text-zinc-500">読み込み中...</div>;
+  }
+
+  if (!data) {
+    return <section role="alert" className="rounded-2xl border border-amber-700/60 bg-amber-950/30 p-6">
+      <h1 className="text-xl font-semibold text-amber-100">運用状態を確認できません</h1>
+      <p className="mt-2 text-sm text-zinc-300">{statusError ?? "データがまだありません。"} 残高・損益・稼働状態は不明です。</p>
+      <button onClick={() => { void fetchData(); }} className="mt-4 min-h-11 rounded-lg border border-zinc-600 px-4 py-2 text-sm hover:bg-zinc-800">再取得</button>
+    </section>;
   }
 
   const pnl = data?.dailyPnL;
@@ -519,7 +540,7 @@ export default function Dashboard() {
   const lifetimeRealized = lifetime?.summary.netRealizedPnL ?? 0;
   const lifetimeTotalPnL = lifetimeRealized + lifetimeUnrealized;
   const daysSinceFirst = lifetime?.summary.firstTradeTimestamp
-    ? Math.max(1, Math.floor((Date.now() - lifetime.summary.firstTradeTimestamp) / (1000 * 60 * 60 * 24)))
+    ? Math.max(1, Math.floor(((statusFetchedAt ? new Date(statusFetchedAt).getTime() : lifetime.summary.firstTradeTimestamp) - lifetime.summary.firstTradeTimestamp) / (1000 * 60 * 60 * 24)))
     : 0;
   // 現在の運用元本推定: 累計買付金額 - 累計売却金額 + 残在庫の取得原価 = 投じた純額
   const lifetimeNetInflow =
@@ -528,17 +549,23 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div><p className="text-xs tracking-widest text-emerald-400">OPERATIONS OVERVIEW</p><h1 className="mt-1 text-2xl font-semibold tracking-tight">運用ダッシュボード</h1></div>
+        <p className="text-xs text-zinc-400">状態取得時刻：{statusFetchedAt ? new Date(statusFetchedAt).toLocaleString("ja-JP", { timeZone: "Asia/Tokyo" }) + " JST" : "未取得"}<br />元データの更新時刻とは異なります。</p>
+      </div>
+      {statusError && <div role="alert" className="rounded-xl border border-amber-700/60 bg-amber-950/40 p-4 text-sm text-amber-200">{statusError}{data && " 最後に取得した値を表示しています。"}</div>}
       {/* ステータスバー */}
       <div className="flex items-center gap-2 flex-wrap">
         <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-medium ${
-          status?.running ? "bg-green-900/50 text-green-400" : "bg-zinc-800 text-zinc-400"
+          !statusError && status?.running ? "bg-green-900/50 text-green-400" : "bg-zinc-800 text-zinc-400"
         }`}>
-          <span className={`w-2 h-2 rounded-full ${status?.running ? "bg-green-400 animate-pulse" : "bg-zinc-600"}`} />
-          {status?.running ? "稼働中" : "停止"}
+          <span className={`w-2 h-2 rounded-full ${!statusError && status?.running ? "bg-green-400 animate-pulse" : "bg-zinc-600"}`} />
+          {statusError || typeof status?.running !== "boolean" ? "稼働状態：不明" : status.running ? "稼働中（取得時点）" : "停止（取得時点）"}
         </span>
-        {!status?.paperMode && status?.running && (
+        {!statusError && status?.paperMode === false && status?.running && (
           <span className="px-2 py-0.5 rounded text-xs bg-blue-900/50 text-blue-400 font-medium">LIVE</span>
         )}
+        <span className="rounded-full border border-zinc-700 px-3 py-1 text-xs text-zinc-300">モード申告：{statusError ? "未確認" : status?.paperMode === true ? "ペーパー" : status?.paperMode === false ? "実取引" : "不明"} · 実接続は未検証</span>
         {status?.circuitBreakerState === "TRIGGERED" && (
           <span className="px-2 py-0.5 rounded text-xs bg-red-900/50 text-red-400 font-medium">CB発動</span>
         )}

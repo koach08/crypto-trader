@@ -22,3 +22,18 @@ body {
 main {
   padding-bottom: 5rem;
 }
+
+/* Shared workspace: readable on desktop, safe areas on mobile. */
+body { font-family: var(--font-sans), system-ui, sans-serif; }
+main { min-width: 0; padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+nav.fixed { padding-bottom: env(safe-area-inset-bottom); }
+button, a, select, input { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid #6ee7b7; outline-offset: 4px; }
+main section, main .rounded-xl { scroll-margin-top: 7rem; }
+@media (min-width: 900px) {
+  body { background: radial-gradient(ellipse at top left, #132022 0, #09090b 45%); }
+  main > div { max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

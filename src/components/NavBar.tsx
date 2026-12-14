@@ -20,15 +20,16 @@ export default function NavBar() {
 
   return (
     <nav className="fixed bottom-0 left-0 right-0 bg-zinc-900 border-t border-zinc-800 z-50">
-      <div className="flex justify-around items-center h-16 max-w-2xl mx-auto">
+      <div className="flex justify-around items-center min-h-16 max-w-6xl mx-auto">
         {links.map(({ href, icon: Icon, label }) => {
           const active = pathname === href;
           return (
             <Link
               key={href}
               href={href}
+              aria-current={active ? "page" : undefined}
               className={clsx(
-                "flex flex-col items-center gap-0.5 px-2 py-1 text-xs transition-colors",
+                "flex flex-col items-center gap-0.5 min-h-14 min-w-0 flex-1 px-0.5 py-2 text-[10px] sm:text-xs transition-colors",
                 active ? "text-blue-400" : "text-zinc-500 hover:text-zinc-300"
               )}
             >
